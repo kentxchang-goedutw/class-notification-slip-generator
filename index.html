@@ -54,6 +54,8 @@ main{max-width:1180px;margin:auto;padding:18px 16px 56px}
 .manager-head{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
 .manager-head h2{margin:0;font-size:20px}
 .manager-head p{margin:3px 0 0;color:var(--muted);font-size:14px}
+.manager-head p.autosave-status{color:var(--teal-dark);font-weight:800}
+@media(prefers-color-scheme:dark){.manager-head p.autosave-status{color:#7ee8dc}}
 .manager-head .head-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 .notice-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px}
 .notice-item{border:1.5px solid var(--line);border-radius:15px;padding:14px 16px;background:var(--surface2);display:flex;flex-direction:column;gap:6px}
@@ -266,7 +268,8 @@ main{max-width:none;padding:0}
 <div class="manager-head">
 <div>
 <h2>我的通知單</h2>
-<p>可以同時記錄多筆不同通知單，隨時開啟舊的接續打勾，或開一張新的。清單在本次開啟期間保留，離開前請匯出備份，下次匯入即可開啟舊檔。</p>
+<p>可以同時記錄多筆不同通知單，隨時開啟舊的接續打勾，或開一張新的。內容會自動儲存在這台裝置的瀏覽器，關閉後再開啟會直接載入上次的內容。</p>
+<p class="autosave-status" id="autosaveStatus" role="status">自動儲存已啟用，修改後會存到這台裝置的瀏覽器。</p>
 </div>
 <div class="head-actions">
 <button class="btn primary" id="btnNewNotice" type="button">＋ 開新通知單</button>
@@ -402,14 +405,14 @@ main{max-width:none;padding:0}
 </div>
 <div>
 <h3 style="margin-top:0">備份、開啟舊檔與刪除</h3>
-<p class="note">匯出備份檔會包含全部通知單、名單、打勾紀錄與範本。離開頁面前記得匯出；下次匯入舊檔，通知單會加入上方「我的通知單」清單，不會覆蓋現有的。</p>
+<p class="note">平常內容會自動儲存在這台裝置的瀏覽器，關閉後再開啟會直接載入。匯出備份檔會包含全部通知單、名單、打勾紀錄與範本，適合換電腦或長期保存；匯入舊檔時，通知單會加入上方「我的通知單」清單，不會覆蓋現有的。</p>
 <div class="btn-row">
 <button class="btn primary" id="btnExport" type="button">匯出全部備份</button>
 <label class="btn" for="importFile" style="min-height:44px">匯入舊檔</label>
 <input class="hidden js-import-file" id="importFile" type="file" accept=".json,application/json">
 <button class="btn danger" id="btnClearAll" type="button">清除全部資料</button>
 </div>
-<div class="callout" style="margin-top:16px">單一筆通知單不要了，可以在上方「我的通知單」清單按該筆的「刪除」。學生名單只在這台裝置的頁面中處理，備份檔由老師自行保管，不需登入帳號。</div>
+<div class="callout" style="margin-top:16px">單一筆通知單不要了，可以在上方「我的通知單」清單按該筆的「刪除」。學生名單儲存在這台裝置的瀏覽器中，不會上傳；清除瀏覽器資料或換電腦前，請先匯出備份。備份檔由老師自行保管，不需登入帳號。</div>
 </div>
 </div>
 </section>
@@ -432,7 +435,7 @@ swim:{title:"游泳課通知單",replyType:"join",fee:"免費",time:"依課表�
 };
 var $=function(id){return document.getElementById(id)};
 var fields={className:$("fClass"),teacher:$("fTeacher"),replyType:$("fReplyType"),title:$("fTitle"),fee:$("fFee"),date:$("fDate"),time:$("fTime"),deadline:$("fDeadline"),location:$("fLocation"),notes:$("fNotes")};
-var state={notices:[],currentId:null,templates:[],filter:"all",uid:1};
+var state={notices:[],currentId:null,templates:[],filter:"all",activeTab:"roster",uid:1};
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 var toastTimer=null;
@@ -486,12 +489,14 @@ return{total:n.students.length,done:done,pending:n.students.length-done};
 /* ---------- 分頁 ---------- */
 var TAB_NAMES=["roster","activity","preview","track","remind"];
 function switchTab(name,scroll){
+state.activeTab=name;
 TAB_NAMES.forEach(function(t){
 var btn=$("tab-"+t),panel=$("sec-"+t),active=(t===name);
 btn.setAttribute("aria-selected",active?"true":"false");
 btn.tabIndex=active?0:-1;
 panel.hidden=!active;
 });
+scheduleSave();
 if(scroll){
 var tabs=document.querySelector(".tabs");
 var y=tabs.getBoundingClientRect().top+window.scrollY-8;
@@ -814,7 +819,7 @@ $("templateList").innerHTML=state.templates.map(function(t){
 return '<div class="template-item"><div><b>'+esc(t.name)+'</b><br><span>'+esc(t.activity.title||"")+"・"+esc(fmtFee(t.activity.fee))+"・"+(t.mode==="notice"?"純通知單":"含回條")+'</span></div><div class="actions"><button class="btn small primary" type="button" data-apply-template="'+esc(t.id)+'">套用</button><button class="btn small danger" type="button" data-del-template="'+esc(t.id)+'">刪除</button></div></div>';
 }).join("");
 }
-function renderAll(){renderManager();renderRoster();renderPreview();renderTracking();renderTexts();renderTemplates()}
+function renderAll(){renderManager();renderRoster();renderPreview();renderTracking();renderTexts();renderTemplates();scheduleSave()}
 
 /* ---------- 事件 ---------- */
 function confirmTwice(btn,label,fn){
@@ -849,7 +854,7 @@ n.students=n.students.filter(function(s){return s.id!==id});delete n.submitted[i
 touch();renderAll();toast("已刪除該學生");
 });
 Object.keys(fields).forEach(function(k){
-var handler=function(){saveCurrentFromFields();renderManager();renderPreview();renderTexts()};
+var handler=function(){saveCurrentFromFields();renderManager();renderPreview();renderTexts();scheduleSave()};
 fields[k].addEventListener("input",handler);
 fields[k].addEventListener("change",handler);
 });
@@ -875,7 +880,7 @@ toast("已帶入「"+p.title+"」，記得改日期與期限");
 document.querySelectorAll("[data-density]").forEach(function(b){
 b.addEventListener("click",function(){
 cur().density=+b.getAttribute("data-density");touch();
-syncDensityUI();renderPreview();renderTracking();renderTexts();
+syncDensityUI();renderPreview();renderTracking();renderTexts();scheduleSave();
 toast("每頁固定 "+cur().density+" 張，下方以 A4 實際比例預覽");
 });
 });
@@ -892,22 +897,22 @@ document.querySelectorAll("[data-filter]").forEach(function(b){
 b.addEventListener("click",function(){
 state.filter=b.getAttribute("data-filter");
 document.querySelectorAll("[data-filter]").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
-renderTracking();
+renderTracking();scheduleSave();
 });
 });
 $("trackGrid").addEventListener("click",function(e){
 var card=e.target.closest("[data-toggle]");if(!card)return;
 var n=cur(),id=card.getAttribute("data-toggle");
 if(n.submitted[id])delete n.submitted[id];else n.submitted[id]=true;
-touch();renderManager();renderTracking();renderTexts();
+touch();renderManager();renderTracking();renderTexts();scheduleSave();
 });
 $("btnAllDone").addEventListener("click",function(){
 var n=cur();n.students.forEach(function(s){n.submitted[s.id]=true});
-touch();renderManager();renderTracking();renderTexts();toast("已全部標記為已交");
+touch();renderManager();renderTracking();renderTexts();scheduleSave();toast("已全部標記為已交");
 });
 $("btnClearDone").addEventListener("click",function(){
 var btn=this;confirmTwice(btn,"全部清除打勾",function(){
-cur().submitted={};touch();renderManager();renderTracking();renderTexts();toast("打勾紀錄已清除");
+cur().submitted={};touch();renderManager();renderTracking();renderTexts();scheduleSave();toast("打勾紀錄已清除");
 });
 });
 document.querySelectorAll("[data-copy]").forEach(function(b){
@@ -924,7 +929,7 @@ try{document.execCommand("copy");done()}catch(e){toast("文字已選取，請按
 $("btnSaveTemplate").addEventListener("click",function(){
 var a=activity();var name=$("templateName").value.trim()||a.title||"未命名範本";
 state.templates.push({id:"t"+(state.uid++),name:name,activity:a,mode:cur().mode});
-$("templateName").value="";renderTemplates();toast("範本「"+name+"」已儲存");
+$("templateName").value="";renderTemplates();scheduleSave();toast("範本「"+name+"」已儲存");
 });
 $("templateList").addEventListener("click",function(e){
 var apply=e.target.getAttribute("data-apply-template"),del=e.target.getAttribute("data-del-template");
@@ -936,7 +941,7 @@ fillFields(t.activity);saveCurrentFromFields();syncModeUI();renderAll();
 toast("已套用範本「"+t.name+"」，請確認日期與金額");switchTab("activity",true);
 }
 }
-if(del){state.templates=state.templates.filter(function(x){return x.id!==del});renderTemplates();toast("範本已刪除")}
+if(del){state.templates=state.templates.filter(function(x){return x.id!==del});renderTemplates();scheduleSave();toast("範本已刪除")}
 });
 
 /* ---------- 匯出／匯入（支援多筆與舊版備份） ---------- */
@@ -946,7 +951,7 @@ submittedKeys:n.students.filter(function(s){return n.submitted[s.id]}).map(keyOf
 activity:n.activity,density:n.density,mode:n.mode,updatedAt:n.updatedAt};
 }
 function exportData(){
-saveCurrentFromFields();
+saveCurrentFromFields();persistNow();
 var data={version:2,exportedAt:new Date().toISOString(),
 notices:state.notices.map(serializeNotice),templates:state.templates};
 var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
@@ -1015,14 +1020,111 @@ $("btnClearAll").addEventListener("click",function(){
 var btn=this;confirmTwice(btn,"清除全部資料",function(){
 state.notices=[makeNotice({})];state.currentId=state.notices[0].id;state.templates=[];
 $("rosterInput").value="";fillFields(cur().activity);syncModeUI();syncDensityUI();
-renderAll();switchTab("roster",true);toast("全部資料已清除");
+renderAll();switchTab("roster",true);persistNow();toast("全部資料已清除，重新開啟也會從空白開始");
 });
 });
 
-/* ---------- 初始化：第一筆通知單用頁面預填的範例 ---------- */
+
+/* ---------- 本機自動儲存：關閉後再開啟直接載入上次內容 ----------
+資料存在這台裝置瀏覽器的 localStorage，格式與匯出備份相同；
+匯出／匯入功能保留，換電腦或清除瀏覽器資料前可用備份檔搬移。 */
+var STORAGE_KEY="class-notification-slip-generator:v2";
+var persistenceReady=false,saveTimer=null,storageOK=true;
+function setAutosaveStatus(msg){var el=$("autosaveStatus");if(el)el.textContent=msg}
+function savedTimeText(ts){
+var d=new Date(ts||Date.now());
+function pad(n){return String(n).padStart(2,"0")}
+return (d.getMonth()+1)+"/"+d.getDate()+" "+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());
+}
+function buildSavedData(){
+var n=cur();
+if(n){
+var a=activity();
+if(JSON.stringify(n.activity)!==JSON.stringify(a)){n.activity=a;n.updatedAt=Date.now()}
+}
+var currentIndex=0;
+state.notices.forEach(function(x,i){if(x.id===state.currentId)currentIndex=i});
+return{version:2,savedAt:Date.now(),
+notices:state.notices.map(serializeNotice),currentIndex:currentIndex,
+templates:state.templates.map(function(t){return{name:t.name,activity:t.activity,mode:t.mode}}),
+filter:state.filter,activeTab:state.activeTab,
+drafts:{roster:$("rosterInput").value,manualSeat:$("manualSeat").value,
+manualName:$("manualName").value,templateName:$("templateName").value}};
+}
+function persistNow(){
+if(!persistenceReady)return;
+clearTimeout(saveTimer);
+try{
+var data=buildSavedData();
+localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+storageOK=true;
+setAutosaveStatus("已自動儲存到這台裝置的瀏覽器・"+savedTimeText(data.savedAt)+"，關閉後再開啟會直接載入。");
+}catch(e){
+storageOK=false;
+setAutosaveStatus("此瀏覽器目前無法自動儲存，請用「匯出全部備份」保存，之後再匯入。");
+}
+}
+function scheduleSave(){
+if(!persistenceReady)return;
+clearTimeout(saveTimer);
+saveTimer=setTimeout(persistNow,250);
+}
+window.addEventListener("pagehide",persistNow);
+window.addEventListener("beforeunload",persistNow);
+document.addEventListener("visibilitychange",function(){
+if(document.visibilityState==="hidden")persistNow();
+});
+["rosterInput","manualSeat","manualName","templateName"].forEach(function(id){
+$(id).addEventListener("input",scheduleSave);
+});
+function restoreSavedData(){
+var raw=null;
+try{raw=localStorage.getItem(STORAGE_KEY)}catch(e){storageOK=false;return null}
+if(!raw)return null;
+try{
+var data=JSON.parse(raw);
+if(!data||!Array.isArray(data.notices)||!data.notices.length)return null;
+var notices=data.notices.filter(function(r){return r&&typeof r==="object"}).map(noticeFromData);
+if(!notices.length)return null;
+state.notices=notices;
+var idx=parseInt(data.currentIndex,10);
+if(isNaN(idx)||idx<0||idx>=notices.length)idx=0;
+state.currentId=notices[idx].id;
+state.templates=(Array.isArray(data.templates)?data.templates:[])
+.filter(function(t){return t&&typeof t==="object"})
+.map(function(t){return{id:"t"+(state.uid++),name:String(t.name||"未命名範本"),
+activity:sanitizeActivity(t.activity),mode:t.mode==="notice"?"notice":"reply"}});
+state.filter=["all","pending","done"].indexOf(data.filter)>=0?data.filter:"all";
+state.activeTab=TAB_NAMES.indexOf(data.activeTab)>=0?data.activeTab:"roster";
+var drafts=(data.drafts&&typeof data.drafts==="object")?data.drafts:{};
+$("rosterInput").value=typeof drafts.roster==="string"?drafts.roster:"";
+$("manualSeat").value=typeof drafts.manualSeat==="string"?drafts.manualSeat:"";
+$("manualName").value=typeof drafts.manualName==="string"?drafts.manualName:"";
+$("templateName").value=typeof drafts.templateName==="string"?drafts.templateName:"";
+return data;
+}catch(e){return null}
+}
+
+/* ---------- 初始化：先載入上次儲存的內容，沒有才用頁面預填的範例 ---------- */
+var savedData=restoreSavedData();
+if(!savedData){
 var first=makeNotice({activity:activity(),density:2,mode:"reply"});
 state.notices=[first];state.currentId=first.id;
-syncModeUI();syncDensityUI();renderAll();
+}
+fillFields(cur().activity);
+document.querySelectorAll("[data-filter]").forEach(function(x){
+x.setAttribute("aria-pressed",x.getAttribute("data-filter")===state.filter?"true":"false");
+});
+syncModeUI();syncDensityUI();
+persistenceReady=true;
+renderAll();
+switchTab(state.activeTab,false);
+if(savedData){
+setAutosaveStatus("已載入上次關閉前的內容"+(savedData.savedAt?"（儲存於 "+savedTimeText(savedData.savedAt)+"）":"")+"，之後的修改會自動儲存。");
+toast("已載入上次關閉前的內容");
+}else if(!storageOK){
+setAutosaveStatus("此瀏覽器目前無法自動儲存，請用「匯出全部備份」保存，之後再匯入。");
+}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){fitPreview()});
 })();
 </script>
