@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>班級通知單・回條一鍵生成＋繳交追蹤器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+--bg:#edf3f3; --surface:#ffffff; --surface2:#f4f8f8; --ink:#17323a; --muted:#5d727a;
+--line:#d6e2e2; --teal:#0e7c74; --teal-dark:#0a5f59; --teal-soft:#e0f0ee;
+--amber:#d97706; --amber-soft:#fef3d8; --coral:#d95d43; --good:#15803d; --good-soft:#e2f3e7;
+--shadow:0 10px 30px rgba(23,50,58,.08); --radius:18px;
+}
+@media (prefers-color-scheme:dark){
+:root{--bg:#0e1a1d;--surface:#17272b;--surface2:#1d3035;--ink:#e9f2f2;--muted:#a9bfc3;--line:#2c4248;--teal:#159a8e;--teal-dark:#0e7c74;--teal-soft:#173d3a;--amber-soft:#3a2d12;--good-soft:#173626;--shadow:0 10px 30px rgba(0,0,0,.28)}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.55;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button,input,select{min-height:44px}
+:focus-visible{outline:3px solid rgba(14,124,116,.45);outline-offset:2px}
+main{max-width:1180px;margin:auto;padding:18px 16px 56px}
+.hero{background:linear-gradient(135deg,#0a5f59,#0e7c74 58%,#14919b);color:#fff;border-radius:24px;padding:26px 28px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-70px;top:-90px;width:260px;height:260px;border:34px solid rgba(255,255,255,.10);border-radius:50%}
+.hero h1{margin:0 0 8px;font-size:clamp(25px,4vw,38px);line-height:1.25;font-weight:900;max-width:720px;position:relative;z-index:1}
+.hero p{margin:0;opacity:.92;max-width:700px;position:relative;z-index:1}
+.hero-grid{display:grid;grid-template-columns:1.35fr .9fr;gap:22px;align-items:center;position:relative;z-index:1}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 16px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:transform .12s,background .12s}
+.btn:hover{transform:translateY(-1px)}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.primary:hover{background:var(--teal-dark)}
+.btn.white{background:#fff;color:#0a5f59;border-color:#fff}
+.btn.ghost-light{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.45)}
+.btn.danger{color:#b42318}
+.btn.small{min-height:40px;padding:7px 12px;font-size:14px;border-radius:10px}
+.btn[disabled]{opacity:.55;cursor:default;transform:none}
+.stat-panel{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:16px}
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
+.stat b{display:block;font-size:30px;line-height:1.1}
+.stat span{font-size:13px;opacity:.9}
+.progress{height:10px;background:rgba(255,255,255,.25);border-radius:999px;overflow:hidden;margin:14px 0 7px}
+.progress i{display:block;height:100%;width:0;background:#ffd166;border-radius:999px;transition:width .3s}
+.stat-panel small{opacity:.92}
+
+/* 我的通知單（多筆管理） */
+.manager{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 24px;margin-top:20px}
+.manager-head{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.manager-head h2{margin:0;font-size:20px}
+.manager-head p{margin:3px 0 0;color:var(--muted);font-size:14px}
+.manager-head .head-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.notice-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:16px}
+.notice-item{border:1.5px solid var(--line);border-radius:15px;padding:14px 16px;background:var(--surface2);display:flex;flex-direction:column;gap:6px}
+.notice-item.current{border-color:var(--teal);background:var(--teal-soft)}
+.notice-item .n-title{font-weight:900;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.notice-item .n-meta{color:var(--muted);font-size:13.5px}
+.notice-item .n-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:900;background:var(--amber-soft);color:var(--amber);vertical-align:2px;margin-left:6px}
+.badge.pure{background:var(--teal-soft);color:var(--teal-dark)}
+@media(prefers-color-scheme:dark){.badge.pure{color:#7ee8dc}}
+.badge.current-badge{background:var(--teal);color:#fff;margin-left:0;margin-right:6px}
+
+/* 分頁 */
+.tabs{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:6px;margin-top:20px;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:var(--shadow)}
+.tabs button{flex:1 1 150px;border:0;background:transparent;border-radius:11px;padding:10px 8px;font-weight:900;font-size:15px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:8px}
+.tabs button .t-num{width:26px;height:26px;flex:0 0 26px;border-radius:8px;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;font-size:14px;color:var(--ink)}
+.tabs button[aria-selected="true"]{background:var(--teal);color:#fff}
+.tabs button[aria-selected="true"] .t-num{background:rgba(255,255,255,.22);border-color:transparent;color:#fff}
+.tab-panel[hidden]{display:none}
+
+section.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;margin-top:16px}
+.sec-head{display:flex;gap:14px;align-items:flex-start;margin-bottom:18px;flex-wrap:wrap}
+.sec-num{width:40px;height:40px;flex:0 0 40px;border-radius:12px;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:900;font-size:19px}
+.sec-head h2{margin:0;font-size:22px;line-height:1.3}
+.sec-head p{margin:3px 0 0;color:var(--muted)}
+.sec-head .head-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid-form{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.field label{display:block;font-weight:800;margin-bottom:6px;font-size:14px}
+.field .hint{font-weight:400;color:var(--muted);font-size:13px}
+input[type=text],input[type=number],input[type=date],select,textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);padding:11px 13px}
+textarea{resize:vertical;line-height:1.6}
+textarea:focus,input:focus,select:focus{border-color:var(--teal);outline:none;box-shadow:0 0 0 3px rgba(14,124,116,.18)}
+.btn-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.note{color:var(--muted);font-size:14px}
+.callout{background:var(--amber-soft);border:1px solid color-mix(in srgb,var(--amber) 35%,transparent);border-radius:14px;padding:13px 15px;font-size:14px}
+.roster-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 7px;font-weight:700}
+.chip .seat{width:30px;height:30px;border-radius:50%;background:var(--teal-soft);color:var(--teal-dark);display:grid;place-items:center;font-size:13px;font-weight:900}
+@media(prefers-color-scheme:dark){.chip .seat{color:#7ee8dc}}
+.chip button{width:36px;height:36px;min-height:36px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:18px;line-height:1}
+.chip button:hover{background:#fee4e2;color:#b42318}
+.empty{border:1.5px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--muted);background:var(--surface2)}
+.manual{display:grid;grid-template-columns:110px 1fr auto;gap:9px;align-items:end}
+.segmented{display:inline-flex;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap}
+.segmented button{border:0;background:transparent;border-radius:9px;padding:8px 14px;font-weight:800;min-height:40px}
+.segmented button[aria-pressed="true"]{background:var(--teal);color:#fff}
+.mode-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.mode-row .mode-label{font-weight:900}
+.print-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--teal-soft);border:1px solid color-mix(in srgb,var(--teal) 35%,transparent);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.print-bar p{margin:0;color:var(--ink);font-size:14.5px;flex:1 1 260px}
+.btn.print-btn{margin-left:auto;min-height:54px;padding:13px 28px;border-radius:14px;font-size:18px;font-weight:900;box-shadow:0 8px 20px rgba(14,124,116,.28)}
+.btn.print-btn svg{width:22px;height:22px;flex:0 0 22px}
+@media(max-width:560px){.btn.print-btn{margin-left:0;width:100%}}
+/* 預覽就是列印：每一頁是一張 A4 比例的紙（210×297），
+通知單在紙內依每頁張數等高分配；所有字級與間距以紙寬為單位（cqw），
+所以螢幕上看到的比例和印出來的完全一樣，內容太長時 JS 會自動縮小字體塞進去。 */
+.preview-wrap{background:color-mix(in srgb,var(--bg) 72%,var(--surface));border:1px solid var(--line);border-radius:16px;padding:22px 16px;max-height:min(1120px,92vh);overflow-y:auto}
+.sheet-block{width:min(100%,800px);margin:0 auto 28px;container-type:inline-size}
+.sheet-block:last-child{margin-bottom:0}
+.sheet-label{font-weight:900;color:var(--muted);font-size:13.5px;margin:0 0 8px}
+.sheet{background:#fff;width:100%;aspect-ratio:210/297;padding:3.81cqw;display:flex;flex-direction:column;gap:1.9cqw;border:1px solid #c3d2d2;box-shadow:0 14px 34px rgba(23,50,58,.16)}
+.density-2{--base-fs:1.82cqw}
+.density-3{--base-fs:1.66cqw}
+.density-4{--base-fs:1.46cqw}
+.slip{background:#fff;color:#1c2b30;border:1.5px solid #9fb8b8;border-radius:.55em;position:relative;
+font-size:calc(var(--base-fs,1.82cqw)*var(--fit,1));line-height:1.42;
+flex:1 1 0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.slip>*{flex:0 0 auto}
+.density-2 .slip{flex:0 0 calc((100% - 1.9cqw)/2);padding:1.05em 1.3em}
+.density-3 .slip{flex:0 0 calc((100% - 3.8cqw)/3);padding:.85em 1.1em}
+.density-4 .slip{flex:0 0 calc((100% - 5.7cqw)/4);padding:.7em .95em}
+.slip-top{display:flex;justify-content:space-between;gap:1em;align-items:center;flex-wrap:wrap}
+.class-badge{background:#e0f0ee;color:#0a5f59;font-weight:900;border-radius:999px;padding:.26em .85em;font-size:.92em}
+.teacher-inline{display:none}
+.density-3 .teacher-inline,.density-4 .teacher-inline{display:inline}
+.mode-notice .teacher-inline{display:none}
+.student-badge{font-weight:900;font-size:1.02em}
+.student-badge b{color:#0a5f59;font-size:1.18em}
+.slip h3{font-family:"Noto Serif TC",serif;text-align:center;font-size:1.72em;line-height:1.3;margin:.42em 0 .22em;letter-spacing:.04em;color:#123a40}
+.density-3 .slip h3{font-size:1.55em}
+.density-4 .slip h3{font-size:1.48em;margin:.3em 0 .14em}
+.slip .intro{text-align:center;color:#43565c;margin:0 0 .75em}
+.density-3 .slip .intro,.density-4 .slip .intro{display:none}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:.55em}
+.detail{background:#f4f8f8;border:1px solid #d9e6e6;border-radius:.7em;padding:.55em .8em}
+.detail span{display:inline;font-size:.88em;font-weight:800;color:#0a5f59;margin-right:.45em}
+.detail strong{font-size:1.06em}
+/* 每頁 3、4 張：資訊改成一條橫帶流動排列，省高度 */
+.density-3 .detail-grid,.density-4 .detail-grid{display:block;background:#f4f8f8;border:1px solid #d9e6e6;border-radius:.7em;padding:.48em .75em}
+.density-3 .detail,.density-4 .detail{display:inline;background:none;border:0;padding:0;border-radius:0}
+.density-3 .detail+.detail:before,.density-4 .detail+.detail:before{content:"　｜　";color:#9fb8b8}
+.slip-notes{margin-top:.65em;background:#fff8e6;border:1px solid #f0d48a;border-radius:.7em;padding:.55em .8em}
+.slip-notes b{color:#92580a}
+.slip-notes ul{margin:.22em 0 0;padding-left:1.25em}
+.density-3 .slip-notes,.density-4 .slip-notes{padding:.42em .7em;margin-top:.55em}
+.density-3 .slip-notes b:after,.density-4 .slip-notes b:after{content:"："}
+.density-3 .slip-notes ul,.density-4 .slip-notes ul{display:inline;margin:0;padding:0;list-style:none}
+.density-3 .slip-notes li,.density-4 .slip-notes li{display:inline}
+.density-3 .slip-notes li:before,.density-4 .slip-notes li:before{content:"・"}
+.cut{display:flex;align-items:center;gap:.8em;color:#7b8b90;margin:.75em 0 .6em;font-size:.92em}
+.density-4 .cut{margin:.5em 0 .42em}
+.cut:before,.cut:after{content:"";flex:1;border-top:2px dashed #aebfbf}
+.reply{border:1.5px solid #0e7c74;border-radius:.7em;padding:.7em .9em;background:#fbfefe}
+.density-3 .reply,.density-4 .reply{padding:.55em .75em}
+.reply-head{display:flex;justify-content:space-between;gap:1em;flex-wrap:wrap;font-weight:900}
+.reply-head span:last-child{color:#0a5f59}
+.reply-options{display:flex;flex-wrap:wrap;gap:.35em 1.5em;margin:.5em 0;font-size:1.02em}
+.square{display:inline-block;width:1.02em;height:1.02em;border:.11em solid #466068;border-radius:.22em;vertical-align:-.14em;margin-right:.42em;background:#fff}
+.sign-row{display:grid;grid-template-columns:1.25fr 1fr .75fr;gap:1.1em;margin-top:.55em;color:#43565c}
+.sign-row>div{display:flex;align-items:flex-end;gap:.45em;white-space:nowrap}
+.sign-row i{flex:1;border-bottom:1.5px solid #8aa0a3;height:1.15em}
+.slip-teacher{text-align:right;margin:.5em 0 0;color:#43565c}
+.density-3 .slip-teacher,.density-4 .slip-teacher{display:none}
+.track-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:11px;margin-top:16px}
+.track-card{text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:15px;padding:14px;display:flex;gap:11px;align-items:center;min-height:76px}
+.track-card .seat{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;background:var(--amber-soft);color:var(--amber);font-weight:900}
+.track-card .name{font-weight:900;font-size:17px;line-height:1.3}
+.track-card .status{font-size:13px;font-weight:800;color:var(--amber)}
+.track-card.done{background:var(--good-soft);border-color:color-mix(in srgb,var(--good) 45%,transparent)}
+.track-card.done .seat{background:var(--good);color:#fff}
+.track-card.done .status{color:var(--good)}
+.pending-box{margin-top:16px;background:var(--amber-soft);border-radius:14px;padding:14px 16px}
+.pending-box b{color:var(--amber)}
+.copy-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.copy-card h3{margin:0 0 8px;font-size:18px}
+.copy-card textarea{min-height:190px;background:var(--surface2)}
+.template-list{display:grid;gap:10px;margin-top:14px}
+.template-item{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--surface2);flex-wrap:wrap}
+.template-item b{font-size:16px}
+.template-item span{color:var(--muted);font-size:14px}
+.template-item .actions{margin-left:auto;display:flex;gap:8px}
+.site-footer{margin-top:28px;text-align:center;color:var(--muted);font-size:14px;line-height:1.7}
+.site-footer a{color:var(--teal-dark);font-weight:800;text-decoration:none}
+.site-footer a:hover{text-decoration:underline}
+@media(prefers-color-scheme:dark){.site-footer a{color:#7ee8dc}}
+.toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translate(-50%,20px);background:#17323a;color:#fff;padding:12px 19px;border-radius:999px;font-weight:800;box-shadow:0 12px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:.25s;z-index:100;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.hidden{display:none!important}
+@media(max-width:860px){
+.hero-grid,.grid2,.copy-grid{grid-template-columns:1fr}
+.grid-form{grid-template-columns:1fr 1fr}
+.hero{padding:22px 19px}
+section.card,.manager{padding:19px 16px}
+.preview-wrap{padding:14px 8px}
+.tabs button{flex-basis:calc(33.333% - 6px);font-size:14px}
+}
+@media(max-width:560px){
+main{padding:12px 10px 48px}
+.grid-form{grid-template-columns:1fr}
+.grid-form>*{grid-column:auto!important}
+.manual{grid-template-columns:92px 1fr}
+.manual .btn{grid-column:1/-1}
+.track-grid{grid-template-columns:1fr 1fr}
+.track-card{padding:11px;gap:8px}
+.track-card .seat{width:36px;height:36px;flex-basis:36px}
+.stat b{font-size:25px}
+.sec-head .head-actions,.manager-head .head-actions{margin-left:0}
+.notice-list{grid-template-columns:1fr}
+.tabs button{flex-basis:calc(50% - 6px)}
+.tabs button:last-child{flex-basis:100%}
+}
+
+/* 列印：每一頁就是一張 A4 比例的紙，高度由寬度推算（aspect-ratio），
+不管印表機邊界設多大，整張紙都塞得進一頁，不會被拆成一張一頁；
+紙內通知單依設定等高分配，每頁固定印出設定的張數。 */
+@page{size:A4 portrait;margin:8mm}
+@media print{
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{background:#fff;padding:0}
+.no-print,.toast{display:none!important}
+main{max-width:none;padding:0}
+/* 不管目前停在哪個分頁，列印時都只印預覽分頁的通知單 */
+.tab-panel{display:none!important}
+#sec-preview{display:block!important;border:0;box-shadow:none;padding:0;margin:0;background:#fff}
+.preview-wrap{background:#fff;border:0;padding:0;max-height:none;overflow:visible}
+.sheet-block{width:100%;margin:0;break-inside:avoid;page-break-inside:avoid}
+.sheet-label{display:none!important}
+.sheet{width:99%;margin:0 auto;box-shadow:none;border:0;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}
+.sheet-block:last-child .sheet{break-after:auto;page-break-after:auto}
+.slip{box-shadow:none;break-inside:avoid;page-break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<main>
+<header class="hero no-print">
+<div class="hero-grid">
+<div>
+<h1>貼上名單、填一次，全班具名通知單就完成</h1>
+<p>生成可裁切的 A4 通知單與回條，發下去後點一下打勾追蹤，未交名單自動整理成家長提醒文字。也可以切換成不需回條的純通知單。</p>
+<div class="hero-actions">
+<button class="btn white js-sample" type="button">載入 30 人範例名單</button>
+<button class="btn ghost-light" type="button" data-goto="preview">查看列印預覽</button>
+</div>
+</div>
+<div class="stat-panel" aria-live="polite">
+<div class="stat-row">
+<div class="stat"><b id="statStudents">0</b><span id="statStudentsLabel">學生人數</span></div>
+<div class="stat"><b id="statDone">0</b><span id="statDoneLabel">回條已交</span></div>
+<div class="stat"><b id="statPending">0</b><span id="statPendingLabel">尚未繳交</span></div>
+</div>
+<div class="progress"><i id="progressFill"></i></div>
+<small id="progressText">先貼上或載入班級名單開始使用</small>
+</div>
+</div>
+</header>
+
+<section class="manager no-print" aria-label="我的通知單">
+<div class="manager-head">
+<div>
+<h2>我的通知單</h2>
+<p>可以同時記錄多筆不同通知單，隨時開啟舊的接續打勾，或開一張新的。清單在本次開啟期間保留，離開前請匯出備份，下次匯入即可開啟舊檔。</p>
+</div>
+<div class="head-actions">
+<button class="btn primary" id="btnNewNotice" type="button">＋ 開新通知單</button>
+<button class="btn" id="btnExportTop" type="button">匯出全部備份</button>
+<label class="btn" for="importFileTop" style="min-height:44px">匯入舊檔</label>
+<input class="hidden js-import-file" id="importFileTop" type="file" accept=".json,application/json">
+</div>
+</div>
+<div class="notice-list" id="noticeList"></div>
+</section>
+
+<nav class="tabs no-print" role="tablist" aria-label="通知單設定分頁">
+<button type="button" role="tab" id="tab-roster" aria-controls="sec-roster" aria-selected="true" data-tab="roster"><span class="t-num">1</span>名單</button>
+<button type="button" role="tab" id="tab-activity" aria-controls="sec-activity" aria-selected="false" data-tab="activity" tabindex="-1"><span class="t-num">2</span>通知內容</button>
+<button type="button" role="tab" id="tab-preview" aria-controls="sec-preview" aria-selected="false" data-tab="preview" tabindex="-1"><span class="t-num">3</span>預覽列印</button>
+<button type="button" role="tab" id="tab-track" aria-controls="sec-track" aria-selected="false" data-tab="track" tabindex="-1"><span class="t-num">4</span>回條打勾</button>
+<button type="button" role="tab" id="tab-remind" aria-controls="sec-remind" aria-selected="false" data-tab="remind" tabindex="-1"><span class="t-num">5</span>提醒與範本</button>
+</nav>
+
+<section class="card tab-panel no-print" id="sec-roster" role="tabpanel" aria-labelledby="tab-roster">
+<div class="sec-head"><div class="sec-num">1</div><div><h2>班級名單</h2><p>貼上一次，通知單與打勾板會自動帶入全班姓名。開新通知單時名單會自動沿用。</p></div>
+<div class="head-actions"><button class="btn small js-sample" type="button">30 人範例</button><button class="btn small danger" id="btnClearRoster" type="button">清空名單</button></div></div>
+<div class="grid2">
+<div>
+<div class="field"><label for="rosterInput">貼上座號姓名 <span class="hint">每行一位，或用逗號分隔</span></label>
+<textarea id="rosterInput" rows="7" placeholder="1 王小明&#10;2,李小華&#10;3、張小美&#10;或直接貼：王小明, 李小華, 張小美"></textarea></div>
+<div class="btn-row">
+<button class="btn primary" id="btnParseReplace" type="button">匯入並取代現有名單</button>
+<button class="btn" id="btnParseAppend" type="button">加入現有名單</button>
+</div>
+<p class="note">支援「座號 姓名」「座號,姓名」「座號、姓名」，只貼姓名也可以，會自動編座號。</p>
+</div>
+<div>
+<div class="manual">
+<div class="field"><label for="manualSeat">座號</label><input id="manualSeat" type="number" min="1" max="99" placeholder="31"></div>
+<div class="field"><label for="manualName">學生姓名</label><input id="manualName" type="text" placeholder="輸入姓名後按新增"></div>
+<button class="btn primary" id="btnAddStudent" type="button">新增學生</button>
+</div>
+<p class="note" id="rosterCount">目前尚無學生</p>
+<div class="empty" id="rosterEmpty">名單會出現在這裡，可逐一刪除轉學生或誤植姓名。</div>
+<div class="roster-list" id="rosterList"></div>
+</div>
+</div>
+</section>
+
+<section class="card tab-panel no-print" id="sec-activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
+<div class="sec-head"><div class="sec-num">2</div><div><h2>通知內容</h2><p>已預填一份校外教學範例，改成你的活動即可，預覽分頁會即時更新。</p></div></div>
+<div class="mode-row">
+<span class="mode-label">通知單模式：</span>
+<div class="segmented" role="group" aria-label="通知單模式">
+<button type="button" data-mode="reply" aria-pressed="true">含回條（要繳回）</button>
+<button type="button" data-mode="notice" aria-pressed="false">純通知單（不需回條）</button>
+</div>
+<span class="note" id="modeHint">通知單下方會附可撕下的回條，並可到分頁 4 打勾追蹤。</span>
+</div>
+<div class="btn-row" style="margin:0 0 16px" aria-label="常用通知快速帶入">
+<span class="note" style="align-self:center;font-weight:800">快速帶入：</span>
+<button class="btn small" type="button" data-preset="trip">校外教學</button>
+<button class="btn small" type="button" data-preset="fee">班費／教材費收費</button>
+<button class="btn small" type="button" data-preset="meeting">家長座談會</button>
+<button class="btn small" type="button" data-preset="swim">游泳課</button>
+</div>
+<div class="grid-form">
+<div class="field"><label for="fClass">班級</label><input id="fClass" type="text" value="三年二班"></div>
+<div class="field"><label for="fTeacher">老師姓名</label><input id="fTeacher" type="text" value="陳老師"></div>
+<div class="field" id="fieldReplyType"><label for="fReplyType">回條類型</label><select id="fReplyType"><option value="join">參加意願＋家長簽名</option><option value="fee">繳費確認＋家長簽名</option><option value="read">已閱讀確認＋家長簽名</option></select></div>
+<div class="field" style="grid-column:span 2"><label for="fTitle">活動名稱／通知標題</label><input id="fTitle" type="text" value="校外教學通知單"></div>
+<div class="field"><label for="fFee">費用 <span class="hint">填金額或「免費」</span></label><input id="fFee" type="text" value="250"></div>
+<div class="field"><label for="fDate">活動日期</label><input id="fDate" type="date" value="2026-12-18"></div>
+<div class="field"><label for="fTime">活動時間</label><input id="fTime" type="text" value="上午 8:00 集合，15:30 返回學校"></div>
+<div class="field" id="fieldDeadline"><label for="fDeadline">回條繳交期限</label><input id="fDeadline" type="date" value="2026-12-15"></div>
+<div class="field" style="grid-column:1/-1"><label for="fLocation">集合地點</label><input id="fLocation" type="text" value="學校大門口集合，搭乘遊覽車前往兒童新樂園"></div>
+<div class="field" style="grid-column:1/-1"><label for="fNotes">聯絡事項／注意事項 <span class="hint">一行一項，會自動變成條列</span></label>
+<textarea id="fNotes" rows="4">請穿著班服與運動鞋，並攜帶水壺、帽子。
+午餐由學校統一訂購，素食需求請於回條註明。
+費用請連同回條一併繳交，謝謝家長配合。</textarea></div>
+</div>
+</section>
+
+<section class="card tab-panel" id="sec-preview" role="tabpanel" aria-labelledby="tab-preview" hidden>
+<div class="sec-head no-print"><div class="sec-num">3</div><div><h2>通知單預覽與列印</h2><p id="previewMeta">每張都有學生座號姓名，沿虛線撕下回條繳回。</p></div>
+<div class="head-actions">
+<div class="segmented" role="group" aria-label="每頁張數">
+<button type="button" data-density="2" aria-pressed="true">每頁 2 張</button>
+<button type="button" data-density="3" aria-pressed="false">每頁 3 張</button>
+<button type="button" data-density="4" aria-pressed="false">每頁 4 張</button>
+</div>
+<button class="btn primary" id="btnPrintHelp" type="button">如何列印</button>
+</div></div>
+<div class="print-bar no-print">
+<p>預覽確認無誤後，按「列印通知單」按鈕即可列印。只會印出下方通知單，這個按鈕和操作介面都不會印出來。</p>
+<button class="btn primary print-btn no-print" id="btnPrint" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>列印通知單</button>
+</div>
+<div class="callout no-print" id="printHelp" style="margin-bottom:14px">列印方法：按上方「列印通知單」按鈕，下方每一頁就是一張 A4 印出來實際的樣子，只會印出通知單，操作介面不會印出來。請選 A4、直向、縮放 100%（實際大小），邊界用預設即可，每頁就會固定印出你設定的張數。若按了沒有跳出列印視窗，請改用瀏覽器的列印功能（電腦 Ctrl+P／⌘P，手機選「列印」）。聯絡事項寫太多時字體會自動縮小塞進每張，縮得太小請減少行數或改成每頁 2 張。</div>
+<div class="preview-wrap density-2" id="previewWrap"><div id="slips"></div></div>
+</section>
+
+<section class="card tab-panel no-print" id="sec-track" role="tabpanel" aria-labelledby="tab-track" hidden>
+<div class="sec-head"><div class="sec-num">4</div><div><h2>回條繳交打勾板</h2><p>學生交回條時點一下名字卡，再點一次可取消。每一筆通知單的打勾紀錄分開保存。</p></div>
+<div class="head-actions" id="trackHeadActions"><button class="btn small" id="btnAllDone" type="button">全部標記已交</button><button class="btn small" id="btnClearDone" type="button">全部清除打勾</button></div></div>
+<div class="empty hidden" id="trackPureNote">目前這筆是<b>純通知單模式</b>，不需繳回條，所以不用打勾追蹤。<br><br>
+<button class="btn primary" id="btnPureToReply" type="button">改成含回條模式</button></div>
+<div id="trackBody">
+<div class="segmented" role="group" aria-label="篩選繳交狀態">
+<button type="button" data-filter="all" aria-pressed="true">全部</button>
+<button type="button" data-filter="pending" aria-pressed="false">只看未交</button>
+<button type="button" data-filter="done" aria-pressed="false">只看已交</button>
+</div>
+<div class="empty" id="trackEmpty" style="margin-top:16px">加入班級名單後，這裡會出現全班打勾卡。</div>
+<div class="track-grid" id="trackGrid"></div>
+<div class="pending-box" id="pendingBox"><b>尚未繳交：</b><span id="pendingList">尚無名單</span></div>
+</div>
+</section>
+
+<section class="card tab-panel no-print" id="sec-remind" role="tabpanel" aria-labelledby="tab-remind" hidden>
+<div class="sec-head"><div class="sec-num">5</div><div><h2>提醒文字與常用範本</h2><p>複製後貼到班級群組即可，不必逐一打字。</p></div></div>
+<div class="copy-grid">
+<div class="copy-card"><h3 id="reminderTitle">未交家長提醒</h3><textarea id="reminderText" readonly></textarea>
+<div class="btn-row"><button class="btn primary" type="button" data-copy="reminderText">複製提醒文字</button></div></div>
+<div class="copy-card"><h3 id="summaryTitle">全班繳交狀況摘要</h3><textarea id="summaryText" readonly></textarea>
+<div class="btn-row"><button class="btn" type="button" data-copy="summaryText">複製狀況摘要</button></div></div>
+</div>
+<hr style="border:0;border-top:1px solid var(--line);margin:26px 0">
+<div class="grid2">
+<div>
+<h3 style="margin-top:0">存成常用範本</h3>
+<div class="manual" style="grid-template-columns:1fr auto">
+<div class="field"><label for="templateName">範本名稱</label><input id="templateName" type="text" placeholder="例如：校外教學（每學期）"></div>
+<button class="btn primary" id="btnSaveTemplate" type="button">儲存範本</button>
+</div>
+<div class="empty" id="templateEmpty" style="margin-top:14px">尚未儲存範本。把常用通知存起來，下次套用後改日期與金額即可。</div>
+<div class="template-list" id="templateList"></div>
+</div>
+<div>
+<h3 style="margin-top:0">備份、開啟舊檔與刪除</h3>
+<p class="note">匯出備份檔會包含全部通知單、名單、打勾紀錄與範本。離開頁面前記得匯出；下次匯入舊檔，通知單會加入上方「我的通知單」清單，不會覆蓋現有的。</p>
+<div class="btn-row">
+<button class="btn primary" id="btnExport" type="button">匯出全部備份</button>
+<label class="btn" for="importFile" style="min-height:44px">匯入舊檔</label>
+<input class="hidden js-import-file" id="importFile" type="file" accept=".json,application/json">
+<button class="btn danger" id="btnClearAll" type="button">清除全部資料</button>
+</div>
+<div class="callout" style="margin-top:16px">單一筆通知單不要了，可以在上方「我的通知單」清單按該筆的「刪除」。學生名單只在這台裝置的頁面中處理，備份檔由老師自行保管，不需登入帳號。</div>
+</div>
+</div>
+</section>
+
+<footer class="site-footer no-print">
+<div>Made by <a href="https://kentxchang.blogspot.tw" target="_blank" rel="noopener noreferrer">阿剛老師</a></div>
+<div>本程式採用創用 CC 授權，歡迎分享使用；轉載或改作時，請標示原作者「阿剛老師」。</div>
+</footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(function(){
+"use strict";
+var SAMPLE=["陳小宇","林子涵","黃柏翰","張雅婷","李承恩","王思妤","劉冠廷","蔡佳玲","楊子睿","許心怡","鄭宇翔","謝欣妍","郭家豪","洪雅雯","曾俊傑","廖子晴","賴柏宇","徐若瑄","周建宏","葉芷妤","蘇品睿","莊雅筑","江承翰","呂心妤","彭子翔","何佳穎","羅宇哲","魏雅婷","宋承恩","方子涵"];
+var PRESETS={
+trip:{title:"校外教學通知單",replyType:"join",fee:"250",time:"上午 8:00 集合，15:30 返回學校",location:"學校大門口集合",notes:"請穿著班服與運動鞋，並攜帶水壺、帽子。\n午餐安排請依回條勾選，素食需求請註明。\n費用請連同回條一併繳交，謝謝家長配合。"},
+fee:{title:"班費／教材費收費通知單",replyType:"fee",fee:"500",time:"請於期限內繳交",location:"請學生將費用與回條交給導師",notes:"費用用途明細已公告於班級群組，歡迎家長查閱。\n請將費用放入信封，封面寫上座號與姓名。\n如需分期或有任何疑問，請私訊與老師聯繫。"},
+meeting:{title:"家長座談會通知單",replyType:"join",fee:"免費",time:"晚上 7:00–8:30",location:"本班教室",notes:"座談會將說明本學期學習重點與班級經營方式。\n不克出席的家長，請於回條勾選並留下方便聯繫的時間。\n校園停車位有限，建議搭乘大眾運輸或騎乘機車。"},
+swim:{title:"游泳課通知單",replyType:"join",fee:"免費",time:"依課表時間集合",location:"學校游泳池",notes:"請攜帶泳衣、泳帽、蛙鏡、毛巾與換洗衣物。\n身體不適或不下水的學生，請於回條註明原因。\n貴重物品請勿攜帶至泳池，避免遺失。"}
+};
+var $=function(id){return document.getElementById(id)};
+var fields={className:$("fClass"),teacher:$("fTeacher"),replyType:$("fReplyType"),title:$("fTitle"),fee:$("fFee"),date:$("fDate"),time:$("fTime"),deadline:$("fDeadline"),location:$("fLocation"),notes:$("fNotes")};
+var state={notices:[],currentId:null,templates:[],filter:"all",uid:1};
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var toastTimer=null;
+function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show")},2800)}
+function activity(){var a={};Object.keys(fields).forEach(function(k){a[k]=fields[k].value.trim()});return a}
+function fillFields(a){Object.keys(fields).forEach(function(k){fields[k].value=(a&&a[k]!=null)?a[k]:""})}
+function blankActivity(base){
+return{className:base?base.className||"":"",teacher:base?base.teacher||"":"",replyType:"join",title:"",fee:"",date:"",time:"",deadline:"",location:"",notes:""};
+}
+function copyStudents(list){return list.map(function(s){return{id:"s"+(state.uid++),seat:s.seat,name:s.name}})}
+function makeNotice(opts){
+opts=opts||{};
+return{id:"n"+(state.uid++),
+students:opts.students||[],
+submitted:opts.submitted||{},
+activity:opts.activity||blankActivity(null),
+density:[2,3,4].indexOf(opts.density)>=0?opts.density:2,
+mode:opts.mode==="notice"?"notice":"reply",
+updatedAt:opts.updatedAt||Date.now()};
+}
+function cur(){
+var found=null;
+state.notices.forEach(function(n){if(n.id===state.currentId)found=n});
+return found||state.notices[0];
+}
+function touch(){var n=cur();if(n)n.updatedAt=Date.now()}
+function saveCurrentFromFields(){var n=cur();if(n){n.activity=activity();n.updatedAt=Date.now()}}
+function fmtDate(v,short){
+if(!v)return "尚未填寫";
+var p=String(v).split("-");if(p.length!==3)return v;
+var d=new Date(+p[0],+p[1]-1,+p[2]);var wk=["日","一","二","三","四","五","六"][d.getDay()];
+return short?(+p[1])+"月"+(+p[2])+"日（星期"+wk+"）":p[0]+"年"+(+p[1])+"月"+(+p[2])+"日（星期"+wk+"）";
+}
+function fmtFee(v){
+if(!v)return "尚未填寫";
+if(/免費|免繳|無/.test(v))return "免費";
+var n=Number(String(v).replace(/[^0-9.]/g,""));
+return isNaN(n)||n===0?v:"NT$ "+n.toLocaleString("zh-TW")+" 元";
+}
+function fmtUpdated(ts){
+var d=new Date(ts||Date.now());
+return (d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+}
+function keyOf(s){return s.seat+"|"+s.name}
+function sortStudents(){cur().students.sort(function(a,b){return a.seat-b.seat||a.name.localeCompare(b.name,"zh-Hant")})}
+function countsOf(n){
+var done=n.students.filter(function(s){return n.submitted[s.id]}).length;
+return{total:n.students.length,done:done,pending:n.students.length-done};
+}
+
+/* ---------- 分頁 ---------- */
+var TAB_NAMES=["roster","activity","preview","track","remind"];
+function switchTab(name,scroll){
+TAB_NAMES.forEach(function(t){
+var btn=$("tab-"+t),panel=$("sec-"+t),active=(t===name);
+btn.setAttribute("aria-selected",active?"true":"false");
+btn.tabIndex=active?0:-1;
+panel.hidden=!active;
+});
+if(scroll){
+var tabs=document.querySelector(".tabs");
+var y=tabs.getBoundingClientRect().top+window.scrollY-8;
+if(window.scrollY>y)window.scrollTo(0,y);
+}
+}
+document.querySelectorAll("[data-tab]").forEach(function(b){
+b.addEventListener("click",function(){switchTab(b.getAttribute("data-tab"),false)});
+b.addEventListener("keydown",function(e){
+if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;
+var i=TAB_NAMES.indexOf(b.getAttribute("data-tab"));
+var next=TAB_NAMES[(i+(e.key==="ArrowRight"?1:TAB_NAMES.length-1))%TAB_NAMES.length];
+switchTab(next,false);$("tab-"+next).focus();
+});
+});
+document.querySelectorAll("[data-goto]").forEach(function(b){
+b.addEventListener("click",function(){switchTab(b.getAttribute("data-goto"),true)});
+});
+
+/* ---------- 我的通知單（多筆） ---------- */
+function renderManager(){
+$("noticeList").innerHTML=state.notices.map(function(n){
+var c=countsOf(n),isCur=n.id===state.currentId,a=n.activity;
+var meta=(a.className?esc(a.className)+"・":"")+(a.date?esc(fmtDate(a.date,true))+"・":"")
++c.total+" 位學生・"
++(n.mode==="notice"?"不需回條":"已交 "+c.done+"／未交 "+c.pending)
++"・更新 "+fmtUpdated(n.updatedAt);
+return '<div class="notice-item'+(isCur?" current":"")+'">'
++'<div class="n-title">'+(isCur?'<span class="badge current-badge">目前開啟</span>':"")
++esc(a.title||"未命名通知單")
++'<span class="badge'+(n.mode==="notice"?" pure":"")+'">'+(n.mode==="notice"?"純通知單":"含回條")+'</span></div>'
++'<div class="n-meta">'+meta+'</div>'
++'<div class="n-actions">'
++'<button class="btn small'+(isCur?"":" primary")+'" type="button" data-open-notice="'+n.id+'"'+(isCur?" disabled":"")+'>'+(isCur?"編輯中":"開啟")+'</button>'
++'<button class="btn small" type="button" data-copy-notice="'+n.id+'">複製一份</button>'
++'<button class="btn small danger" type="button" data-del-notice="'+n.id+'">刪除</button>'
++'</div></div>';
+}).join("");
+}
+function syncModeUI(){
+var n=cur(),pure=n.mode==="notice";
+document.querySelectorAll("[data-mode]").forEach(function(b){
+b.setAttribute("aria-pressed",b.getAttribute("data-mode")===n.mode?"true":"false");
+});
+$("fieldReplyType").classList.toggle("hidden",pure);
+$("fieldDeadline").classList.toggle("hidden",pure);
+$("modeHint").textContent=pure
+?"純通知單不附回條，列印後直接發給家長即可，分頁 4 不需打勾。"
+:"通知單下方會附可撕下的回條，並可到分頁 4 打勾追蹤。";
+}
+function syncDensityUI(){
+document.querySelectorAll("[data-density]").forEach(function(b){
+b.setAttribute("aria-pressed",+b.getAttribute("data-density")===cur().density?"true":"false");
+});
+}
+function openNotice(id,tab){
+saveCurrentFromFields();
+state.currentId=id;
+var n=cur();
+fillFields(n.activity);syncModeUI();syncDensityUI();renderAll();
+if(tab)switchTab(tab,true);
+}
+$("btnNewNotice").addEventListener("click",function(){
+saveCurrentFromFields();
+var old=cur();
+var n=makeNotice({students:copyStudents(old.students),
+activity:blankActivity(old.activity),density:old.density,mode:"reply"});
+state.notices.push(n);state.currentId=n.id;
+fillFields(n.activity);syncModeUI();syncDensityUI();renderAll();
+switchTab("activity",true);
+toast(old.students.length?"已開新通知單，名單已沿用，請填通知內容":"已開新通知單，請先到分頁 1 加入名單");
+$("fTitle").focus();
+});
+$("noticeList").addEventListener("click",function(e){
+var open=e.target.getAttribute("data-open-notice");
+var copy=e.target.getAttribute("data-copy-notice");
+var del=e.target.getAttribute("data-del-notice");
+if(open){openNotice(open,"activity");toast("已開啟這筆通知單，可接續編輯與打勾");return}
+if(copy){
+saveCurrentFromFields();
+var src=null;state.notices.forEach(function(n){if(n.id===copy)src=n});
+if(!src)return;
+var act={};Object.keys(fields).forEach(function(k){act[k]=src.activity[k]||""});
+act.title=(act.title||"未命名通知單")+"（副本）";
+var n=makeNotice({students:copyStudents(src.students),activity:act,density:src.density,mode:src.mode});
+state.notices.push(n);state.currentId=n.id;
+fillFields(n.activity);syncModeUI();syncDensityUI();renderAll();switchTab("activity",true);
+toast("已複製一份，打勾紀錄重新計算，請改日期與標題");
+return;
+}
+if(del){
+var btn=e.target;
+if(btn.dataset.armed!=="1"){
+btn.dataset.armed="1";btn.textContent="確定刪除？再按一次";
+setTimeout(function(){if(btn.dataset.armed==="1"){btn.dataset.armed="";btn.textContent="刪除"}},3500);
+return;
+}
+var wasCurrent=(del===state.currentId);
+state.notices=state.notices.filter(function(n){return n.id!==del});
+if(!state.notices.length)state.notices.push(makeNotice({}));
+if(wasCurrent){
+state.currentId=state.notices[0].id;
+fillFields(cur().activity);syncModeUI();syncDensityUI();
+}
+renderAll();toast("這筆通知單已刪除");
+}
+});
+
+/* ---------- 名單 ---------- */
+function parseRoster(text){
+var out=[];
+text.split(/\r?\n/).forEach(function(line){
+line=line.trim();if(!line)return;
+if(/\d/.test(line)){
+var re=/(\d{1,3})\s*(?:號)?\s*[.、:：,，)）\-]?\s*([^\d\s,，;；、]+)/g,m,found=false;
+while((m=re.exec(line))!==null){found=true;out.push({seat:+m[1],name:m[2].trim()})}
+if(found)return;
+}
+line.split(/[,，;；、\s]+/).forEach(function(name){name=name.trim();if(name)out.push({seat:null,name:name})});
+});
+return out.filter(function(x){return x.name});
+}
+function mergeStudents(entries,replace){
+var n=cur();
+if(replace){n.students=[];n.submitted={}}
+var used={},added=0,skipped=0;
+n.students.forEach(function(s){used[s.seat]=s.name});
+var nextSeat=n.students.reduce(function(m,s){return Math.max(m,s.seat)},0)+1;
+entries.forEach(function(e){
+var seat=e.seat;
+if(seat==null){while(used[nextSeat])nextSeat++;seat=nextSeat++}
+if(used[seat]){skipped++;return}
+used[seat]=e.name;
+n.students.push({id:"s"+(state.uid++),seat:seat,name:e.name});added++;
+});
+sortStudents();touch();renderAll();
+return{added:added,skipped:skipped};
+}
+function loadSample(){
+var r=mergeStudents(SAMPLE.map(function(name,i){return{seat:i+1,name:name}}),true);
+toast("已載入 "+r.added+" 人範例名單，可直接試用");
+switchTab("preview",true);
+}
+function renderRoster(){
+var list=cur().students;
+$("rosterEmpty").classList.toggle("hidden",list.length>0);
+$("rosterCount").textContent=list.length?("目前共 "+list.length+" 位學生，座號 "+list[0].seat+"–"+list[list.length-1].seat):"目前尚無學生";
+$("rosterList").innerHTML=list.map(function(s){
+return '<span class="chip"><span class="seat">'+s.seat+'</span>'+esc(s.name)+'<button type="button" data-del="'+s.id+'" aria-label="刪除 '+s.seat+' 號 '+esc(s.name)+'">×</button></span>';
+}).join("");
+}
+
+/* ---------- 預覽與列印分頁 ---------- */
+function replyOptions(a){
+if(a.replyType==="fee")return '<span><i class="square"></i>已繳費 '+esc(fmtFee(a.fee))+'</span><span><i class="square"></i>尚未繳費</span>';
+if(a.replyType==="read")return '<span><i class="square"></i>已閱讀並了解通知內容</span>';
+return '<span><i class="square"></i>參加</span><span><i class="square"></i>不參加，原因：＿＿＿＿＿＿</span>';
+}
+function slipHTML(s,a,isDemo,mode){
+var notes=a.notes?a.notes.split(/\n/).map(function(x){return x.trim()}).filter(Boolean):[];
+var dateLine=fmtDate(a.date)+(a.time?"　"+a.time:"");
+var pure=mode==="notice";
+var fourth=pure
+?'<div class="detail"><span>導師</span><strong>'+esc(a.teacher||a.className||"尚未填寫")+'</strong></div>'
+:'<div class="detail"><span>回條繳交期限</span><strong>'+esc(fmtDate(a.deadline))+'</strong></div>';
+var html='<article class="slip">'
++'<div class="slip-top"><span class="class-badge">'+esc(a.className||"本班")+(a.teacher?'<span class="teacher-inline">・'+esc(a.teacher)+'</span>':"")+'</span>'
++'<span class="student-badge">'+(isDemo?'範例預覽　':'<b>'+s.seat+' 號</b>　'+esc(s.name))+' 家長您好</span></div>'
++'<h3>'+esc(a.title||"班級通知單")+'</h3>'
++'<p class="intro">'+(pure?"親愛的家長您好，請詳閱以下通知內容，謝謝您的配合。":"親愛的家長您好，請詳閱以下通知內容，並於期限內將回條交回，謝謝您的配合。")+'</p>'
++'<div class="detail-grid">'
++'<div class="detail"><span>活動日期／時間</span><strong>'+esc(dateLine)+'</strong></div>'
++'<div class="detail"><span>集合地點</span><strong>'+esc(a.location||"尚未填寫")+'</strong></div>'
++'<div class="detail"><span>費用</span><strong>'+esc(fmtFee(a.fee))+'</strong></div>'
++fourth
++'</div>'
++(notes.length?'<div class="slip-notes"><b>聯絡事項</b><ul>'+notes.map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+'</ul></div>':"");
+if(!pure){
+html+='<div class="cut">✂ 請沿虛線撕下回條繳回</div>'
++'<div class="reply"><div class="reply-head"><span>回　條</span><span>'+esc(a.className||"本班")+"　"+(isDemo?"＿＿號　＿＿＿＿":s.seat+" 號　"+esc(s.name))+'</span></div>'
++'<div class="reply-options">'+replyOptions(a)+'</div>'
++'<div class="sign-row"><div>家長簽名<i></i></div><div>聯絡電話<i></i></div><div>日期<i></i></div></div>'
++'</div>';
+}
+if(a.teacher)html+='<p class="slip-teacher">'+esc(a.teacher)+' 敬上</p>';
+return html+'</article>';
+}
+function renderPreview(){
+var n=cur(),a=activity();
+$("previewWrap").className="preview-wrap density-"+n.density+" mode-"+n.mode;
+var demo=!n.students.length;
+var items=demo?Array(n.density).fill(null):n.students;
+var sheets=[];
+for(var i=0;i<items.length;i+=n.density)sheets.push(items.slice(i,i+n.density));
+$("slips").innerHTML=sheets.map(function(chunk,idx){
+return '<div class="sheet-block"><div class="sheet-label no-print">第 '+(idx+1)+' 頁（A4）・'+chunk.length+' 張</div>'
++'<div class="sheet density-'+n.density+'">'
++chunk.map(function(s){return slipHTML(s,a,!s,n.mode)}).join("")+'</div></div>';
+}).join("");
+if(demo){
+$("previewMeta").textContent="目前是範例預覽，下方就是一張 A4 印出來實際的樣子，每頁 "+n.density+" 張；加入名單後會自動生成每位學生的具名通知單。";
+}else{
+$("previewMeta").textContent="共 "+n.students.length+" 張具名"+(n.mode==="notice"?"純通知單":"通知單（含回條）")
++"，下方每一頁就是一張 A4 印出來實際的樣子，每頁固定 "+n.density+" 張，列印共 "+sheets.length+" 頁。"
++(n.mode==="notice"?"":"每張沿虛線撕下回條繳回。");
+}
+fitPreview();
+}
+/* 內容太長塞不進每張通知單時，自動等比例縮小字體（全班同一字級）。
+用離屏複製的第一頁量測，比例與紙寬無關，所以螢幕量到的結果列印也成立。 */
+function fitPreview(){
+var wrap=$("previewWrap"),first=wrap.querySelector(".sheet-block");
+if(!first)return;
+var clone=first.cloneNode(true);
+clone.style.cssText="position:fixed;left:-10000px;top:0;width:800px;margin:0;visibility:hidden;pointer-events:none";
+document.body.appendChild(clone);
+var sheet=clone.querySelector(".sheet"),slips=sheet.querySelectorAll(".slip"),scale=1;
+for(var iter=0;iter<4;iter++){
+sheet.style.setProperty("--fit",scale);
+var ratio=1;
+slips.forEach(function(slip){
+var cs=getComputedStyle(slip);
+var content=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
+Array.prototype.forEach.call(slip.children,function(ch){
+var c=getComputedStyle(ch);
+if(c.display==="none")return;
+content+=ch.offsetHeight+parseFloat(c.marginTop)+parseFloat(c.marginBottom);
+});
+if(content>0)ratio=Math.min(ratio,slip.clientHeight/content);
+});
+if(ratio>=0.995||scale<=0.6)break;
+scale=Math.max(0.6,scale*ratio*0.99);
+}
+clone.remove();
+wrap.style.setProperty("--fit",scale.toFixed(3));
+}
+
+/* ---------- 打勾追蹤與統計 ---------- */
+function pendingStudents(){var n=cur();return n.students.filter(function(s){return!n.submitted[s.id]})}
+function doneStudents(){var n=cur();return n.students.filter(function(s){return n.submitted[s.id]})}
+function nameList(list){return list.map(function(s){return s.seat+"號"+s.name}).join("、")}
+function renderTracking(){
+var n=cur(),c=countsOf(n),pure=n.mode==="notice";
+$("trackPureNote").classList.toggle("hidden",!pure);
+$("trackBody").classList.toggle("hidden",pure);
+$("trackHeadActions").classList.toggle("hidden",pure);
+if(!pure){
+$("trackEmpty").classList.toggle("hidden",c.total>0);
+var list=n.students.filter(function(s){
+if(state.filter==="done")return n.submitted[s.id];
+if(state.filter==="pending")return!n.submitted[s.id];
+return true;
+});
+$("trackGrid").innerHTML=list.map(function(s){
+var done=!!n.submitted[s.id];
+return '<button type="button" class="track-card'+(done?" done":"")+'" data-toggle="'+s.id+'" aria-pressed="'+done+'" aria-label="'+s.seat+'號'+esc(s.name)+'，目前'+(done?"已交":"未交")+'，點按切換"><span class="seat">'+(done?"✓":s.seat)+'</span><span><span class="name">'+esc(s.name)+'</span><br><span class="status">'+(done?"已交回條":"尚未繳交")+'</span></span></button>';
+}).join("")||(c.total?'<div class="empty" style="grid-column:1/-1">這個篩選目前沒有學生。</div>':"");
+var p=pendingStudents();
+$("pendingList").textContent=!c.total?"尚無名單":(p.length?nameList(p)+"（共 "+p.length+" 人）":"全班都已繳交，太好了！");
+}
+$("statStudents").textContent=c.total;
+if(pure){
+$("statStudentsLabel").textContent="學生人數";
+$("statDone").textContent=state.notices.length;$("statDoneLabel").textContent="通知單筆數";
+$("statPending").textContent=n.density;$("statPendingLabel").textContent="每頁張數";
+$("progressFill").style.width=c.total?"100%":"0%";
+$("progressText").textContent=c.total?"純通知單模式，不需追蹤回條，可直接列印發放":"先貼上或載入班級名單開始使用";
+}else{
+$("statStudentsLabel").textContent="學生人數";
+$("statDone").textContent=c.done;$("statDoneLabel").textContent="回條已交";
+$("statPending").textContent=c.pending;$("statPendingLabel").textContent="尚未繳交";
+var rate=c.total?Math.round(c.done/c.total*100):0;
+$("progressFill").style.width=rate+"%";
+$("progressText").textContent=c.total?("回條完成率 "+rate+"%"+(c.pending?"，還差 "+c.pending+" 人":"，全班完成！")):"先貼上或載入班級名單開始使用";
+}
+}
+
+/* ---------- 提醒文字 ---------- */
+function renderTexts(){
+var n=cur(),a=activity(),c=countsOf(n),p=pendingStudents(),d=doneStudents();
+var title=a.title||"班級通知";
+if(n.mode==="notice"){
+$("reminderTitle").textContent="班級群組通知文字";
+$("summaryTitle").textContent="通知單摘要";
+var notes=a.notes?a.notes.split(/\n/).map(function(x){return x.trim()}).filter(Boolean):[];
+$("reminderText").value="\n\n親愛的家長您好，"
++(a.date?"活動日期為"+fmtDate(a.date,true):"")+(a.time?"，"+a.time:"")
++(a.location?"，地點："+a.location:"")
++(a.fee?"，費用："+fmtFee(a.fee):"")+"。"
++(notes.length?"\n注意事項：\n"+notes.map(function(x){return"・"+x}).join("\n"):"")
++"\n詳細內容請見孩子帶回的通知單，謝謝您的配合！"
++(a.teacher?"\n"+a.teacher+" 敬上":"");
+$("summaryText").value="\n"+(a.className||"本班")+"「"+title+"」（純通知單，不需回條）\n"
++"學生 "+c.total+" 人，每頁 "+n.density+" 張，列印共 "+(c.total?Math.ceil(c.total/n.density):0)+" 頁 A4。\n"
++"日期："+fmtDate(a.date)+(a.time?"　"+a.time:"")+"\n地點："+(a.location||"尚未填寫")+"\n費用："+fmtFee(a.fee);
+return;
+}
+$("reminderTitle").textContent="未交家長提醒";
+$("summaryTitle").textContent="全班繳交狀況摘要";
+if(!c.total){
+$("reminderText").value="加入班級名單後，這裡會自動產生未交家長提醒文字。";
+$("summaryText").value="加入班級名單後，這裡會自動產生全班繳交狀況摘要。";
+return;
+}
+if(!p.length){
+$("reminderText").value="\n謝謝各位家長配合，全班回條都已繳交完成，辛苦了！";
+}else{
+$("reminderText").value="\n親愛的家長您好，以下學生的回條尚未交回：\n"+nameList(p)
++"\n請協助提醒孩子於"+fmtDate(a.deadline,true)+"前將回條交回"
++(a.fee&&fmtFee(a.fee)!=="免費"?"，並繳交費用 "+fmtFee(a.fee):"")
++"，謝謝您的配合！\n"+(a.teacher?a.teacher+" 敬上":"");
+}
+$("summaryText").value="\n全班 "+c.total+" 人，已交 "+c.done+" 人，未交 "+c.pending+" 人（完成率 "+(c.total?Math.round(c.done/c.total*100):0)+"%）。\n已交："+(d.length?nameList(d):"尚無")+"\n未交："+(p.length?nameList(p):"無，全班完成")+"\n回條期限："+fmtDate(a.deadline);
+}
+
+/* ---------- 範本 ---------- */
+function renderTemplates(){
+$("templateEmpty").classList.toggle("hidden",state.templates.length>0);
+$("templateList").innerHTML=state.templates.map(function(t){
+return '<div class="template-item"><div><b>'+esc(t.name)+'</b><br><span>'+esc(t.activity.title||"")+"・"+esc(fmtFee(t.activity.fee))+"・"+(t.mode==="notice"?"純通知單":"含回條")+'</span></div><div class="actions"><button class="btn small primary" type="button" data-apply-template="'+esc(t.id)+'">套用</button><button class="btn small danger" type="button" data-del-template="'+esc(t.id)+'">刪除</button></div></div>';
+}).join("");
+}
+function renderAll(){renderManager();renderRoster();renderPreview();renderTracking();renderTexts();renderTemplates()}
+
+/* ---------- 事件 ---------- */
+function confirmTwice(btn,label,fn){
+if(btn.dataset.armed==="1"){btn.dataset.armed="";btn.textContent=label;fn();return}
+btn.dataset.armed="1";var old=btn.textContent;btn.textContent="確定要"+label+"？再按一次";
+setTimeout(function(){if(btn.dataset.armed==="1"){btn.dataset.armed="";btn.textContent=old}},3500);
+}
+function doParse(replace){
+var entries=parseRoster($("rosterInput").value);
+if(!entries.length){toast("請先貼上座號姓名名單");$("rosterInput").focus();return}
+var r=mergeStudents(entries,replace);
+toast("已匯入 "+r.added+" 位學生"+(r.skipped?"，略過 "+r.skipped+" 個重複座號":""));
+if(r.added)$("rosterInput").value="";
+}
+$("btnParseReplace").addEventListener("click",function(){doParse(true)});
+$("btnParseAppend").addEventListener("click",function(){doParse(false)});
+document.querySelectorAll(".js-sample").forEach(function(b){b.addEventListener("click",loadSample)});
+$("btnClearRoster").addEventListener("click",function(){
+var btn=this;confirmTwice(btn,"清空名單",function(){var n=cur();n.students=[];n.submitted={};touch();renderAll();toast("名單已清空")});
+});
+$("btnAddStudent").addEventListener("click",function(){
+var name=$("manualName").value.trim();if(!name){toast("請輸入學生姓名");$("manualName").focus();return}
+var seat=parseInt($("manualSeat").value,10);
+var r=mergeStudents([{seat:isNaN(seat)?null:seat,name:name}],false);
+if(r.added){$("manualName").value="";$("manualSeat").value="";toast("已新增 "+name)}else toast("這個座號已經有學生了，請換一個座號");
+});
+$("manualName").addEventListener("keydown",function(e){if(e.key==="Enter")$("btnAddStudent").click()});
+$("rosterList").addEventListener("click",function(e){
+var id=e.target.getAttribute("data-del");if(!id)return;
+var n=cur();
+n.students=n.students.filter(function(s){return s.id!==id});delete n.submitted[id];
+touch();renderAll();toast("已刪除該學生");
+});
+Object.keys(fields).forEach(function(k){
+var handler=function(){saveCurrentFromFields();renderManager();renderPreview();renderTexts()};
+fields[k].addEventListener("input",handler);
+fields[k].addEventListener("change",handler);
+});
+document.querySelectorAll("[data-mode]").forEach(function(b){
+b.addEventListener("click",function(){
+cur().mode=b.getAttribute("data-mode");touch();
+syncModeUI();renderAll();
+toast(cur().mode==="notice"?"已切換為純通知單，不附回條":"已切換為含回條模式");
+});
+});
+$("btnPureToReply").addEventListener("click",function(){
+cur().mode="reply";touch();syncModeUI();renderAll();toast("已改成含回條模式");
+});
+document.querySelectorAll("[data-preset]").forEach(function(b){
+b.addEventListener("click",function(){
+var a=activity(),p=PRESETS[b.getAttribute("data-preset")];
+Object.keys(p).forEach(function(k){a[k]=p[k]});
+cur().mode="reply";
+fillFields(a);saveCurrentFromFields();syncModeUI();renderAll();
+toast("已帶入「"+p.title+"」，記得改日期與期限");
+});
+});
+document.querySelectorAll("[data-density]").forEach(function(b){
+b.addEventListener("click",function(){
+cur().density=+b.getAttribute("data-density");touch();
+syncDensityUI();renderPreview();renderTracking();renderTexts();
+toast("每頁固定 "+cur().density+" 張，下方以 A4 實際比例預覽");
+});
+});
+$("btnPrintHelp").addEventListener("click",function(){
+toast(cur().students.length?"按「列印通知單」即可列印，A4 直向、縮放 100%，每頁固定 "+cur().density+" 張，下方預覽就是實際列印樣子":"目前是範例預覽，下方就是 A4 實際列印樣子，加入名單後再列印全班通知單");
+$("printHelp").scrollIntoView({block:"center"});
+});
+$("btnPrint").addEventListener("click",function(){
+saveCurrentFromFields();renderPreview();
+toast("正在開啟列印視窗…若沒有跳出，請用瀏覽器列印（Ctrl+P／⌘P）");
+setTimeout(function(){window.print()},80);
+});
+document.querySelectorAll("[data-filter]").forEach(function(b){
+b.addEventListener("click",function(){
+state.filter=b.getAttribute("data-filter");
+document.querySelectorAll("[data-filter]").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
+renderTracking();
+});
+});
+$("trackGrid").addEventListener("click",function(e){
+var card=e.target.closest("[data-toggle]");if(!card)return;
+var n=cur(),id=card.getAttribute("data-toggle");
+if(n.submitted[id])delete n.submitted[id];else n.submitted[id]=true;
+touch();renderManager();renderTracking();renderTexts();
+});
+$("btnAllDone").addEventListener("click",function(){
+var n=cur();n.students.forEach(function(s){n.submitted[s.id]=true});
+touch();renderManager();renderTracking();renderTexts();toast("已全部標記為已交");
+});
+$("btnClearDone").addEventListener("click",function(){
+var btn=this;confirmTwice(btn,"全部清除打勾",function(){
+cur().submitted={};touch();renderManager();renderTracking();renderTexts();toast("打勾紀錄已清除");
+});
+});
+document.querySelectorAll("[data-copy]").forEach(function(b){
+b.addEventListener("click",function(){
+var ta=$(b.getAttribute("data-copy"));ta.focus();ta.select();
+function done(){toast("已複製，貼到班級群組即可")}
+if(navigator.clipboard&&navigator.clipboard.writeText){
+navigator.clipboard.writeText(ta.value).then(done,function(){try{document.execCommand("copy");done()}catch(e){toast("文字已選取，請按複製")}});
+}else{
+try{document.execCommand("copy");done()}catch(e){toast("文字已選取，請按複製")}
+}
+});
+});
+$("btnSaveTemplate").addEventListener("click",function(){
+var a=activity();var name=$("templateName").value.trim()||a.title||"未命名範本";
+state.templates.push({id:"t"+(state.uid++),name:name,activity:a,mode:cur().mode});
+$("templateName").value="";renderTemplates();toast("範本「"+name+"」已儲存");
+});
+$("templateList").addEventListener("click",function(e){
+var apply=e.target.getAttribute("data-apply-template"),del=e.target.getAttribute("data-del-template");
+if(apply){
+var t=state.templates.filter(function(x){return x.id===apply})[0];
+if(t){
+cur().mode=t.mode==="notice"?"notice":"reply";
+fillFields(t.activity);saveCurrentFromFields();syncModeUI();renderAll();
+toast("已套用範本「"+t.name+"」，請確認日期與金額");switchTab("activity",true);
+}
+}
+if(del){state.templates=state.templates.filter(function(x){return x.id!==del});renderTemplates();toast("範本已刪除")}
+});
+
+/* ---------- 匯出／匯入（支援多筆與舊版備份） ---------- */
+function serializeNotice(n){
+return{students:n.students.map(function(s){return{seat:s.seat,name:s.name}}),
+submittedKeys:n.students.filter(function(s){return n.submitted[s.id]}).map(keyOf),
+activity:n.activity,density:n.density,mode:n.mode,updatedAt:n.updatedAt};
+}
+function exportData(){
+saveCurrentFromFields();
+var data={version:2,exportedAt:new Date().toISOString(),
+notices:state.notices.map(serializeNotice),templates:state.templates};
+var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+a.download="班級通知單備份.json";document.body.appendChild(a);a.click();a.remove();
+setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+toast("已匯出全部 "+state.notices.length+" 筆通知單備份");
+}
+$("btnExport").addEventListener("click",exportData);
+$("btnExportTop").addEventListener("click",exportData);
+function sanitizeActivity(raw){
+var act={};
+Object.keys(fields).forEach(function(k){act[k]=raw&&raw[k]!=null?String(raw[k]):""});
+if(["join","fee","read"].indexOf(act.replyType)<0)act.replyType="join";
+return act;
+}
+function noticeFromData(raw){
+var students=[],used={};
+(Array.isArray(raw.students)?raw.students:[]).forEach(function(s){
+var name=String((s&&s.name)||"").trim();if(!name)return;
+var seat=parseInt(s.seat,10);
+if(isNaN(seat)||used[seat]){seat=1;while(used[seat])seat++}
+used[seat]=true;
+students.push({id:"s"+(state.uid++),seat:seat,name:name});
+});
+students.sort(function(a,b){return a.seat-b.seat});
+var keys={};(raw.submittedKeys||[]).forEach(function(k){keys[k]=true});
+var submitted={};
+students.forEach(function(s){if(keys[keyOf(s)])submitted[s.id]=true});
+return makeNotice({students:students,submitted:submitted,
+activity:sanitizeActivity(raw.activity),density:+raw.density,
+mode:raw.mode,updatedAt:+raw.updatedAt||Date.now()});
+}
+function handleImport(input){
+var file=input.files&&input.files[0];if(!file)return;
+var reader=new FileReader();
+reader.onload=function(){
+try{
+var data=JSON.parse(reader.result);
+var rawList=null;
+if(data&&Array.isArray(data.notices))rawList=data.notices;
+else if(data&&Array.isArray(data.students))rawList=[data]; /* 舊版單筆備份 */
+if(!rawList||!rawList.length)throw new Error("bad");
+saveCurrentFromFields();
+var imported=rawList.filter(function(r){return r&&typeof r==="object"}).map(noticeFromData);
+if(!imported.length)throw new Error("bad");
+imported.forEach(function(n){state.notices.push(n)});
+if(Array.isArray(data.templates)){
+data.templates.filter(function(t){return t&&typeof t==="object"}).forEach(function(t){
+state.templates.push({id:"t"+(state.uid++),name:String(t.name||"未命名範本"),
+activity:sanitizeActivity(t.activity),mode:t.mode==="notice"?"notice":"reply"});
+});
+}
+state.currentId=imported[0].id;
+fillFields(cur().activity);syncModeUI();syncDensityUI();renderAll();
+switchTab("activity",true);
+toast("已匯入 "+imported.length+" 筆通知單並開啟第一筆，原有通知單保留在清單中");
+}catch(e){toast("這個檔案讀不出來，請選擇先前匯出的備份檔")}
+};
+reader.readAsText(file);input.value="";
+}
+document.querySelectorAll(".js-import-file").forEach(function(input){
+input.addEventListener("change",function(){handleImport(input)});
+});
+$("btnClearAll").addEventListener("click",function(){
+var btn=this;confirmTwice(btn,"清除全部資料",function(){
+state.notices=[makeNotice({})];state.currentId=state.notices[0].id;state.templates=[];
+$("rosterInput").value="";fillFields(cur().activity);syncModeUI();syncDensityUI();
+renderAll();switchTab("roster",true);toast("全部資料已清除");
+});
+});
+
+/* ---------- 初始化：第一筆通知單用頁面預填的範例 ---------- */
+var first=makeNotice({activity:activity(),density:2,mode:"reply"});
+state.notices=[first];state.currentId=first.id;
+syncModeUI();syncDensityUI();renderAll();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){fitPreview()});
+})();
+</script>
+</body>
+</html>
